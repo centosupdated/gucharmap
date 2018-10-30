@@ -1,16 +1,24 @@
 %define glib2_version 2.32.0
-%define gtk3_version 3.4.0
+%define gtk3_version 3.15.9
 
 Name:           gucharmap
-Version:        3.18.2
+Version:        10.0.4
 Release:        1%{?dist}
 Summary:        Unicode character picker and font browser
 
 License:        GPLv3+ and GFDL and MIT
 # GPL for the source code, GFDL for the docs, MIT for Unicode data
 URL:            https://wiki.gnome.org/Apps/Gucharmap
-Source:         https://download.gnome.org/sources/gucharmap/3.18/gucharmap-%{version}.tar.xz
+Source:         https://download.gnome.org/sources/gucharmap/10.0/gucharmap-%{version}.tar.xz
+Source1:        Unihan.zip
 
+# Backported from upstream
+Patch0:         0001-build-Explicitly-link-to-libdl.patch
+
+# no Unihan in RHEL
+Patch1:         fix-locale-unihan.patch
+
+BuildRequires:  libappstream-glib
 BuildRequires:  glib2-devel >= %{glib2_version}
 BuildRequires:  gtk3-devel >= %{gtk3_version}
 BuildRequires:  gobject-introspection-devel
@@ -19,6 +27,10 @@ BuildRequires:  intltool
 BuildRequires:  itstool
 BuildRequires:  /usr/bin/appstream-util
 BuildRequires:  /usr/bin/desktop-file-validate
+BuildRequires:  unicode-ucd
+BuildRequires:  perl(Env)
+# for patch0
+BuildRequires:  autoconf automake yelp-tools
 
 Requires:       %{name}-libs%{?_isa} = %{version}-%{release}
 
@@ -43,11 +55,16 @@ The gucharmap-devel package contains header files and other resources
 needed to use the libgucharmap library.
 
 %prep
-%setup -q
+%autosetup -p1
 
 %build
+cp %{SOURCE1} %{_builddir}/%{?buildsubdir}
+# for patch0
+autoreconf -fi
+
 %configure --with-gtk=3.0 \
-           --enable-introspection
+           --enable-introspection \
+           --with-unicode-data=%{_datadir}/unicode/ucd
 make %{?_smp_mflags}
 
 %install
@@ -59,7 +76,7 @@ make %{?_smp_mflags}
 #
 # See http://people.freedesktop.org/~hughsient/appdata/#screenshots for more details.
 #
-appstream-util replace-screenshots $RPM_BUILD_ROOT%{_datadir}/appdata/gucharmap.appdata.xml \
+appstream-util replace-screenshots $RPM_BUILD_ROOT%{_datadir}/metainfo/gucharmap.appdata.xml \
   https://raw.githubusercontent.com/hughsie/fedora-appstream/master/screenshots-extra/gucharmap/a.png \
   https://raw.githubusercontent.com/hughsie/fedora-appstream/master/screenshots-extra/gucharmap/b.png 
 
@@ -91,14 +108,14 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas &>/dev/null || :
 
 %files -f gucharmap.lang
 %license COPYING
-%doc AUTHORS NEWS README
+%doc AUTHORS NEWS
 %{_bindir}/charmap
 %{_bindir}/gucharmap
 %{_bindir}/gnome-character-map
-%{_datadir}/appdata/gucharmap.appdata.xml
 %{_datadir}/applications/gucharmap.desktop
 %{_datadir}/glib-2.0/schemas/org.gnome.Charmap.enums.xml
 %{_datadir}/glib-2.0/schemas/org.gnome.Charmap.gschema.xml
+%{_datadir}/metainfo/gucharmap.appdata.xml
 
 %files libs
 %license COPYING
@@ -113,6 +130,10 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas &>/dev/null || :
 
 
 %changelog
+* Wed Jun 06 2018 Richard Hughes <rhughes@redhat.com> - 10.0.4-1
+- Update to 10.0.4
+- Resolves: #1569279
+
 * Fri Mar 10 2017 Kalev Lember <klember@redhat.com> - 3.18.2-1
 - Update to 3.18.2
 - Resolves: #1386984
